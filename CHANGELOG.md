@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- PowerShell keeps functions with `[char]`, `[System.Char]`, or character array parameters in
+  PowerShell. Bridging those parameters as strings produced inputs that failed to bind (#1342).
 - `obligations --evidence` ends with `1 of 3 obligations has no recorded case` for a single
   one. With no obligations at all, it and `app record` say that none were listed and point to
   `rust-anything obligations` for the families it could not enumerate, instead of `0 of 0`, which

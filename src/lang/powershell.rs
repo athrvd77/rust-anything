@@ -539,7 +539,7 @@ pub fn ps_to_ts(t: &str) -> Option<String> {
     let lower = lower.strip_prefix("system.").unwrap_or(&lower);
     Some(
         match lower {
-            "string" | "char" => "string",
+            "string" => "string",
             "int" | "int32" | "long" | "int64" | "int16" | "short" | "byte" | "sbyte"
             | "uint16" | "ushort" | "uint32" | "uint" => "int",
             "double" | "single" | "float" => "number",
@@ -701,6 +701,8 @@ fn parameter_blocker(name: &str, t: &str) -> String {
         format!("takes `${name}` (`[{t}]`), wider than a JSON-safe integer")
     } else if element == "decimal" {
         format!("takes `${name}` (`[{t}]`), a 128-bit decimal no JSON number keeps exactly")
+    } else if element == "char" {
+        format!("takes `${name}` (`[{t}]`), a UTF-16 code unit")
     } else if lower == "scriptblock" || lower.ends_with(".scriptblock") {
         format!("takes a script block `${name}`")
     } else if lower == "ref" {
