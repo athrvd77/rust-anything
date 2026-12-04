@@ -258,16 +258,28 @@ fn parse_header_params(raw: &str) -> (String, BTreeMap<String, String>) {
 
     let mut params = plain;
     for (name, pieces) in cont {
-        let mut combined = String::new();
-        let mut any_ext = false;
-        for (_, (is_ext, piece)) in pieces {
-            any_ext |= is_ext;
-            combined.push_str(&piece);
+        let mut combined = Vec::new();
+        let mut charset = None;
+        for (&idx, (is_ext, piece)) in &pieces {
+            if *is_ext {
+                let mut encoded = piece.as_str();
+                if idx == 0
+                    && let Some((label, rest)) = piece.split_once('\'')
+                    && let Some((_, value)) = rest.split_once('\'')
+                {
+                    charset = Some(label);
+                    encoded = value;
+                }
+                charset.get_or_insert("utf-8");
+                combined.extend(percent_decode_str(encoded));
+            } else {
+                combined.extend_from_slice(piece.as_bytes());
+            }
         }
-        let decoded = if any_ext {
-            decode_rfc2231(&combined)
+        let decoded = if let Some(charset) = charset {
+            decode_charset(&combined, charset)
         } else {
-            decode_header_value(&combined)
+            decode_header_value(&String::from_utf8_lossy(&combined))
         };
         params.insert(name, decoded);
     }

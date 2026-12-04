@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Recorded SMTP attachments preserve literal percent escapes in plain pieces of a split filename
+  (#1314).
 - `obligations --evidence` ends with `1 of 3 obligations has no recorded case` for a single
   one. With no obligations at all, it and `app record` say that none were listed and point to
   `rust-anything obligations` for the families it could not enumerate, instead of `0 of 0`, which
