@@ -823,6 +823,38 @@ JVBERi0xLjQ=\r\n\
     }
 
     #[test]
+    fn rfc2231_filename_continuations() {
+        for (header, expected) in [
+            (
+                "attachment; filename*0*=UTF-8''caf%C3%A9; filename*1*=%20menu.pdf",
+                "café menu.pdf",
+            ),
+            (
+                "attachment; filename*1*=%20menu.pdf; filename*0*=UTF-8''caf%C3%A9",
+                "café menu.pdf",
+            ),
+            (
+                r#"attachment; filename*0*=UTF-8''a%20b; filename*1="_50%41.txt""#,
+                "a b_50%41.txt",
+            ),
+            (r#"attachment; filename*10="b"; filename*2="a""#, "ab"),
+            (
+                "attachment; filename*0*=UTF-8''caf%C3; filename*1*=%A9.pdf",
+                "café.pdf",
+            ),
+            (
+                "attachment; filename*0*=ISO-8859-1'fr'caf; filename*1*=%E9.pdf",
+                "café.pdf",
+            ),
+            (r#"attachment; filename="a;b.txt""#, "a;b.txt"),
+        ] {
+            let (_, params) = parse_header_params(header);
+            assert_eq!(params["filename"], expected, "{header}");
+        }
+        assert_eq!(unquote_param(r#""a \"b\" c""#), r#"a "b" c"#);
+    }
+
+    #[test]
     fn iso_2022_jp_encoded_words_keep_their_boundaries() {
         // Each word encodes あ and returns to ASCII; joining their bytes would put two
         // escape sequences back to back, which the decoder rejects as malformed.
