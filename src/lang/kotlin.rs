@@ -1528,6 +1528,18 @@ mod tests {
     }
 
     #[test]
+    fn a_function_with_parameters_that_reads_the_clock_stays_in_kotlin() {
+        let fns = exports(
+            "src/main/kotlin/When.kt",
+            r#"fun stamp(label: String): String = "$label@${System.currentTimeMillis()}""#,
+        );
+        assert_eq!(
+            fns[0].blocker.as_deref(),
+            Some("reads the clock (`System.currentTimeMillis`)"),
+        );
+    }
+
+    #[test]
     fn a_primitive_array_is_named_with_the_reason_the_wire_gives() {
         // int, long, double and boolean element arrays are what the Java wire converts.
         for (kotlin, ts) in [
