@@ -5057,14 +5057,8 @@ mod guard_tests {
 
     #[test]
     fn coverage_ids_match_the_registry_and_waive_for_a_python_unit() {
-        // A known divergence that hides nothing: class `Stack` is defined in `stack.py`;
-        // `coverage` asks for it as `export:src/textkit/stack.py#Stack` (the bridge's id), while
-        // the registry lists it only re-exported, as `export:src/textkit/__init__.py#Stack` (and
-        // its methods as `stack.py#Stack.<method>`). `waive` refuses the bridge's id, so
-        // `coverage` still asks for it: only a recorded case lifts it. Every other id agrees and
-        // is waived. When the two forms meet, this test must say so.
         let unknown = concordance("python", "src/textkit/");
-        assert_eq!(unknown, ["export:src/textkit/stack.py#Stack"]);
+        assert_eq!(unknown, Vec::<String>::new());
     }
 
     #[test]
