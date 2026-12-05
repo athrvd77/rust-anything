@@ -25,6 +25,10 @@
   shapes a file might use. Before, `/\w/` in a `case` pattern left the port's `\w` untested
   (ASCII in Ruby, Unicode in Rust), so such a port could pass `diff` and `gate` while answering
   differently on `ſ` or `K`.
+- Obligations: a Python class that a package's `__init__.py` re-exports under its own name is
+  listed once, at the file that defines it (`export:src/textkit/stack.py#Stack`), the id `gate`'s
+  coverage check prints, so `obligations waive` accepts that id. Waivers and case bindings saved
+  with the old `__init__.py` id still count (#1317, #1594 by @athrvd77).
 - `enable` on a C crate gives the C steps instead of the shadow-module sentence written for
   TS/JS, Python and the others: link `target/release/lib<name>.a` in place of the C objects to
   switch to Rust, or run `rust-anything shadow`, compile the original C sources with the `-D`
@@ -259,8 +263,6 @@
 - `app replay`'s note about cases missing from `rust-anything.cases.json` says `1 case is not` and
   `its` for one case, and names the cases (up to five, then `and N more`), where it said
   `1 cases are not` and gave nothing to find them by (#1312).
-- The obligations ledger uses a re-exported Python class's defining file, so the class ID printed
-  by `gate` works with `obligations waive` (#1317).
 - `gate`'s `coverage` check says `1 of the unit's exports has no recorded case` when a single
   export has none, instead of `have`; two or more keep `have` (#1302, #1441 by @MannXo).
 - `bridge` on a C function named like a Rust keyword (`mod`, `match`, `where`) writes `r#mod` in
