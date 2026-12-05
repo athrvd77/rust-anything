@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+- MCP: a `build_failed` from a call whose path is a repository (`app_front_door`, `app_wire`,
+  `app_drift`, `app_lift`) says the compiler errors to fix are in `<repo>/rust/app`, instead of
+  `rust-anything build <repo>`, which builds unit crates and failed on the folder it named. Calls
+  that pass `crate` keep the `rust-anything build <crate>` hint (#1469, #1552 by @XiaoBinGan).
+- TS/JS bridge: an export named `run`, `panicMessage` or `wireIo`, or `area` next to `areaWire`
+  (napi) or `areaInner` (wasm), no longer makes `lib.rs` define the same function or `js_name`
+  twice. `lib.rs` has helpers and `<name>_wire` or `<name>_inner` functions of its own, so a
+  binding that would repeat one of those names is written with a trailing `_` in Rust (`run_`),
+  and a wire function whose `<name>Wire` is an export's name is registered as `<name>Wire_`.
+  Each export keeps its `js_name` (#1496, #1512 by @kolinabir).
+- TS/JS bridge: a class named `Box`, `String`, `Result`, `Vec`, `Option`, `JsError` or `JsValue`
+  gives a crate that builds. The Rust struct would hide the standard or wasm-bindgen type for the
+  rest of `port.rs` and `lib.rs`, so it is written as `BoxClass` and so on. JavaScript still sees
+  `Box` through `js_name`, and the doc comment still says ``Port of class `Box` `` (#1495, #1511 by @kolinabir).
+- Python: a function with no return annotation that returns a `lambda` or a `def` of its own
+  (`return add`, `return (lambda x: x * k)`) stays in Python with "returns a function", as it
+  does with `-> Callable[...]`. Before, every case recorded the same `{"$object": "function"}`
+  and a port returning that constant passed `diff` and `gate`. A function that only calls a
+  `lambda` (`return sorted(xs, key=lambda x: -x)`) is still bridged (#1484, #1536 by @SPD-RYUK).
 - `app record` and `app drift` recognize documented invocations of the configured script,
   such as `python3 cli.py hello` or `node cli.js hello` (#1325).
 
