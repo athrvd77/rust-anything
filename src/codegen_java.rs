@@ -675,8 +675,8 @@ pub fn wrappers(m: &Manifest, api: &crate::codegen::PortApi) -> Vec<(String, Str
                 )
             };
             let mut code = format!(
-                "java.util.Map<String, Object> fx = rustanything.{native}.effects(\"{}\"{call_args});\n        \
-                 java.util.List<Object> after = (java.util.List<Object>) fx.get(\"after\");\n",
+                "java.util.Map<String, Object> raFx = rustanything.{native}.effects(\"{}\"{call_args});\n        \
+                 java.util.List<Object> raAfter = (java.util.List<Object>) raFx.get(\"after\");\n",
                 f.name
             );
             let mut n = 0;
@@ -686,20 +686,20 @@ pub fn wrappers(m: &Manifest, api: &crate::codegen::PortApi) -> Vec<(String, Str
                     let ty = boxed(p.native_type.as_deref().unwrap_or("Object"));
                     let _ = writeln!(
                         code,
-                        "        rustanything.RustAnythingJson.writeBack({}, rustanything.RustAnythingJson.convert(after.get({n}), new rustanything.RustAnythingJson.TypeRef<{ty}>() {{}}.type()));",
+                        "        rustanything.RustAnythingJson.writeBack({}, rustanything.RustAnythingJson.convert(raAfter.get({n}), new rustanything.RustAnythingJson.TypeRef<{ty}>() {{}}.type()));",
                         p.name
                     );
                     n += 1;
                 }
             }
             code.push_str(
-                "        System.out.print((String) fx.get(\"stdout\"));\n        \
-                 if (fx.get(\"error\") != null) {\n            throw rustanything.RustAnythingError.from(String.valueOf(fx.get(\"error\")));\n        }",
+                "        System.out.print((String) raFx.get(\"stdout\"));\n        \
+                 if (raFx.get(\"error\") != null) {\n            throw rustanything.RustAnythingError.from(String.valueOf(raFx.get(\"error\")));\n        }",
             );
             if ret != "void" {
                 let _ = write!(
                     code,
-                    "\n        return ({}) rustanything.RustAnythingJson.convert(fx.get(\"ret\"), new rustanything.RustAnythingJson.TypeRef<{}>() {{}}.type());",
+                    "\n        return ({}) rustanything.RustAnythingJson.convert(raFx.get(\"ret\"), new rustanything.RustAnythingJson.TypeRef<{}>() {{}}.type());",
                     boxed(ret),
                     boxed(ret)
                 );
@@ -1206,11 +1206,11 @@ pub fn shadows(m: &Manifest, api: &crate::codegen::PortApi) -> Vec<(String, Stri
             for i in &changed {
                 let _ = writeln!(
                     copies,
-                    "        {} copy{i} = {};",
+                    "        {} raCopy{i} = {};",
                     boxed(f.params[*i].native_type.as_deref().unwrap_or("Object")),
                     copy_of(*i)
                 );
-                port_args[*i] = format!("copy{i}");
+                port_args[*i] = format!("raCopy{i}");
             }
             let port_call_args = if port_args.is_empty() {
                 String::new()
@@ -1221,35 +1221,35 @@ pub fn shadows(m: &Manifest, api: &crate::codegen::PortApi) -> Vec<(String, Stri
             for (n, i) in changed.iter().enumerate() {
                 let _ = writeln!(
                     write_back,
-                    "                rustanything.RustAnythingJson.writeBack(copy{i}, rustanything.RustAnythingJson.convert(after.get({n}), new rustanything.RustAnythingJson.TypeRef<{}>() {{}}.type()));",
+                    "                rustanything.RustAnythingJson.writeBack(raCopy{i}, rustanything.RustAnythingJson.convert(raAfter.get({n}), new rustanything.RustAnythingJson.TypeRef<{}>() {{}}.type()));",
                     boxed(f.params[*i].native_type.as_deref().unwrap_or("Object"))
                 );
             }
-            let want: Vec<String> = std::iter::once("expected".to_string())
+            let want: Vec<String> = std::iter::once("raExpected".to_string())
                 .chain(changed.iter().map(|i| f.params[*i].name.clone()))
                 .collect();
-            let got: Vec<String> = std::iter::once("actual".to_string())
-                .chain(changed.iter().map(|i| format!("copy{i}")))
+            let got: Vec<String> = std::iter::once("raActual".to_string())
+                .chain(changed.iter().map(|i| format!("raCopy{i}")))
                 .collect();
             let ret_value = if ret == "void" {
                 "null".to_string()
             } else {
                 format!(
-                    "rustanything.RustAnythingJson.convert(fx.get(\"ret\"), new rustanything.RustAnythingJson.TypeRef<{}>() {{}}.type())",
+                    "rustanything.RustAnythingJson.convert(raFx.get(\"ret\"), new rustanything.RustAnythingJson.TypeRef<{}>() {{}}.type())",
                     boxed(ret)
                 )
             };
             let (decl, expect, give) = if ret == "void" {
                 (
                     "",
-                    "        Object expected = null;\n        {simple}.{name}({call_args});\n",
+                    "        Object raExpected = null;\n        {simple}.{name}({call_args});\n",
                     "return;",
                 )
             } else {
                 (
                     "",
-                    "        {ret} expected = {simple}.{name}({call_args});\n",
-                    "return expected;",
+                    "        {ret} raExpected = {simple}.{name}({call_args});\n",
+                    "return raExpected;",
                 )
             };
             let _ = decl;
@@ -1260,18 +1260,18 @@ pub fn shadows(m: &Manifest, api: &crate::codegen::PortApi) -> Vec<(String, Stri
                 .replace("{ret}", ret);
             let new_mode = {
                 let mut code = format!(
-                    "            java.util.Map<String, Object> fx = rustanything.{native}.effects(\"{}\"{native_args});\n            java.util.List<Object> after = (java.util.List<Object>) fx.get(\"after\");\n",
+                    "            java.util.Map<String, Object> raFx = rustanything.{native}.effects(\"{}\"{native_args});\n            java.util.List<Object> raAfter = (java.util.List<Object>) raFx.get(\"after\");\n",
                     f.name
                 );
                 for (n, i) in changed.iter().enumerate() {
                     let _ = writeln!(
                         code,
-                        "            rustanything.RustAnythingJson.writeBack({}, rustanything.RustAnythingJson.convert(after.get({n}), new rustanything.RustAnythingJson.TypeRef<{}>() {{}}.type()));",
+                        "            rustanything.RustAnythingJson.writeBack({}, rustanything.RustAnythingJson.convert(raAfter.get({n}), new rustanything.RustAnythingJson.TypeRef<{}>() {{}}.type()));",
                         f.params[*i].name,
                         boxed(f.params[*i].native_type.as_deref().unwrap_or("Object"))
                     );
                 }
-                code.push_str("            System.out.print((String) fx.get(\"stdout\"));\n            if (fx.get(\"error\") != null) {\n                throw rustanything.RustAnythingError.from(String.valueOf(fx.get(\"error\")));\n            }\n");
+                code.push_str("            System.out.print((String) raFx.get(\"stdout\"));\n            if (raFx.get(\"error\") != null) {\n                throw rustanything.RustAnythingError.from(String.valueOf(raFx.get(\"error\")));\n            }\n");
                 if ret == "void" {
                     code.push_str("            return;\n");
                 } else {
@@ -1281,10 +1281,10 @@ pub fn shadows(m: &Manifest, api: &crate::codegen::PortApi) -> Vec<(String, Stri
             };
             let method = format!(
                 "    @SuppressWarnings(\"unchecked\")\n    public static {ret} {name}({params}) {{\n        if (MODE.equals(\"new\")) {{\n{new_mode}        }}\n{copies}{expect}\
-                 \x20       if (!MODE.equals(\"old\")) {{\n            Object actual;\n            try {{\n                java.util.Map<String, Object> fx = rustanything.{native}.effects(\"{}\"{port_call_args});\n\
-                 \x20               java.util.List<Object> after = (java.util.List<Object>) fx.get(\"after\");\n{write_back}\
-                 \x20               actual = fx.get(\"error\") != null ? new RuntimeException(String.valueOf(fx.get(\"error\"))) : {ret_value};\n            }} catch (RuntimeException e) {{\n                actual = e;\n            }}\n\
-                 \x20           if (actual instanceof Throwable) {{\n                compare(\"{name}\", expected, actual);\n            }} else {{\n                compare(\"{name}\", java.util.Arrays.<Object>asList({}), java.util.Arrays.<Object>asList({}));\n            }}\n        }}\n        {give}\n    }}\n",
+                 \x20       if (!MODE.equals(\"old\")) {{\n            Object raActual;\n            try {{\n                java.util.Map<String, Object> raFx = rustanything.{native}.effects(\"{}\"{port_call_args});\n\
+                 \x20               java.util.List<Object> raAfter = (java.util.List<Object>) raFx.get(\"after\");\n{write_back}\
+                 \x20               raActual = raFx.get(\"error\") != null ? new RuntimeException(String.valueOf(raFx.get(\"error\"))) : {ret_value};\n            }} catch (RuntimeException raErr) {{\n                raActual = raErr;\n            }}\n\
+                 \x20           if (raActual instanceof Throwable) {{\n                compare(\"{name}\", raExpected, raActual);\n            }} else {{\n                compare(\"{name}\", java.util.Arrays.<Object>asList({}), java.util.Arrays.<Object>asList({}));\n            }}\n        }}\n        {give}\n    }}\n",
                 f.name,
                 want.join(", "),
                 got.join(", "),
@@ -1308,14 +1308,14 @@ pub fn shadows(m: &Manifest, api: &crate::codegen::PortApi) -> Vec<(String, Stri
             format!(
                 "    @SuppressWarnings(\"unchecked\")\n    public static void {name}({params}) {{\n        if (MODE.equals(\"new\")) {{\n            {port};\n            return;\n        }}\n\
                  \x20       {simple}.{name}({call_args});\n        if (!MODE.equals(\"old\")) {{\n            try {{\n                {port};\n                compare(\"{name}\", null, null);\n\
-                 \x20           }} catch (RuntimeException e) {{\n                compare(\"{name}\", null, e);\n            }}\n        }}\n    }}\n",
+                 \x20           }} catch (RuntimeException raErr) {{\n                compare(\"{name}\", null, raErr);\n            }}\n        }}\n    }}\n",
                 params = params.join(", "),
             )
         } else {
             format!(
                 "    @SuppressWarnings(\"unchecked\")\n    public static {ret} {name}({params}) {{\n        if (MODE.equals(\"new\")) {{\n            return ({b}) {port};\n        }}\n\
-                 \x20       {ret} expected = {simple}.{name}({call_args});\n        if (!MODE.equals(\"old\")) {{\n            Object actual;\n            try {{\n                actual = {port};\n\
-                 \x20           }} catch (RuntimeException e) {{\n                actual = e;\n            }}\n            compare(\"{name}\", expected, actual);\n        }}\n        return expected;\n    }}\n",
+                 \x20       {ret} raExpected = {simple}.{name}({call_args});\n        if (!MODE.equals(\"old\")) {{\n            Object raActual;\n            try {{\n                raActual = {port};\n\
+                 \x20           }} catch (RuntimeException raErr) {{\n                raActual = raErr;\n            }}\n            compare(\"{name}\", raExpected, raActual);\n        }}\n        return raExpected;\n    }}\n",
                 params = params.join(", "),
                 b = boxed(ret),
             )
@@ -2600,6 +2600,15 @@ public class Config {
         assert!(!java.contains("int slot"), "{java}");
         assert!(!java.contains("List<String> a0"), "{java}");
         assert!(!java.contains("List<String> r,"), "{java}");
+
+        let shadows = shadows(&manifest, &api);
+        let (_, shadow) = &shadows[0];
+        assert!(shadow.contains("double pow(double b, int e)"), "{shadow}");
+        assert!(!shadow.contains("RuntimeException e)"), "{shadow}");
+        assert!(
+            shadow.contains("catch (RuntimeException raErr)"),
+            "{shadow}"
+        );
     }
 
     #[test]
