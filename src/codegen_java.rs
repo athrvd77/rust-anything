@@ -2567,6 +2567,53 @@ public class Wildcards {
     }
 
     #[test]
+    fn source_parameters_can_share_names_with_jvm_glue_locals() {
+        let src = r#"package acme;
+import java.util.List;
+public class Config {
+    public static String host(String env) { return env; }
+    public static double pow(double b, int e) { return Math.pow(b, e); }
+    public static int count(List<String> r, List<String> a0, int w, int out, int slot, int arg0) {
+        return r.size() + a0.size() + w + out + slot + arg0;
+    }
+}
+"#;
+        let manifest = Manifest {
+            schema: String::new(),
+            root: std::path::PathBuf::new(),
+            root_written: None,
+            unit: "acme/Config.java".into(),
+            language: crate::lang::Lang::Java,
+            kind: crate::bridge::Kind::Ffi,
+            crate_name: "config-rs".into(),
+            exports: crate::lang::java::exports("acme/Config.java", src),
+            classes: vec![],
+            js_only: vec![],
+            batches: vec![],
+            allocator: Default::default(),
+            float_tolerance: None,
+            ignore_key_order: false,
+            messages: false,
+            end_state: None,
+        };
+        let mut api = crate::codegen::parse_port(&crate::codegen::port_rs(&manifest));
+        crate::bridge::match_export_names(&manifest, &mut api);
+
+        let rust = typed_rs(&manifest, &api);
+        assert!(!rust.contains("env: jni::objects::JString"), "{rust}");
+        assert!(!rust.contains("let Some(env)"), "{rust}");
+        let rust = wire_rs(&manifest, &api);
+        assert!(!rust.is_empty() && !rust.contains("let r: Vec"), "{rust}");
+
+        let java = native_class(&manifest, &api);
+        assert!(java.contains("call_pow("), "{java}");
+        assert!(!java.contains("int e)"), "{java}");
+        assert!(!java.contains("int slot"), "{java}");
+        assert!(!java.contains("List<String> a0"), "{java}");
+        assert!(!java.contains("List<String> r,"), "{java}");
+    }
+
+    #[test]
     fn ordered_sets_generate_matching_imports_wire_and_decoders() {
         let src = r#"package acme;
 import java.util.*;
