@@ -1624,7 +1624,7 @@ fn java_string(env: &mut jni::JNIEnv, text: &str) -> jni::sys::jstring {
         let mut prelude = String::new();
         let mut args = Vec::new();
         let default = ret.as_ref().map_or("", |r| r.default);
-        for (p, (name, _)) in e.params.iter().zip(&f.params) {
+        for (p, name) in e.params.iter().zip(glue_args(e.params.len())) {
             let t = jni(p.native_type.as_deref().unwrap_or_default()).expect("typed");
             params.push(format!("{name}: {}", t.jni));
             if t.port == "String" {
@@ -1632,9 +1632,9 @@ fn java_string(env: &mut jni::JNIEnv, text: &str) -> jni::sys::jstring {
                     prelude,
                     "    let Some({name}) = string_arg(&mut env, &{name}) else {{\n        return {default};\n    }};"
                 );
-                args.push(name.clone());
+                args.push(name);
             } else {
-                args.push((t.arg)(name));
+                args.push((t.arg)(&name));
             }
         }
         params.push("slot: jni::objects::JObjectArray<'local>".to_string());
@@ -1683,23 +1683,23 @@ fn typed_names(m: &Manifest, api: &crate::codegen::PortApi) -> Vec<String> {
         .collect()
 }
 
+fn glue_args(count: usize) -> impl Iterator<Item = String> {
+    (0..count).map(|i| format!("arg{i}"))
+}
+
+fn glue_params(e: &crate::ts::exports::ExportedFn) -> impl Iterator<Item = String> + '_ {
+    e.params
+        .iter()
+        .zip(glue_args(e.params.len()))
+        .map(|(p, name)| format!("{} {name}", p.native_type.as_deref().unwrap_or("Object")))
+}
+
 /// The `static native` declarations of the typed methods.
 fn typed_declarations(m: &Manifest, api: &crate::codegen::PortApi) -> String {
     let mut out = String::new();
     for f in &api.functions {
         let Some(e) = typed(m, f) else { continue };
-        let params: Vec<String> = e
-            .params
-            .iter()
-            .map(|p| {
-                format!(
-                    "{} {}",
-                    p.native_type.as_deref().unwrap_or("Object"),
-                    p.name
-                )
-            })
-            .collect();
-        let mut params = params;
+        let mut params: Vec<String> = glue_params(e).collect();
         params.push("String[] slot".into());
         let _ = writeln!(
             out,
@@ -2302,7 +2302,8 @@ fn java_wire_fns<'m>(
         let Some(params) = e
             .params
             .iter()
-            .map(|p| Some((p.name.clone(), java_ty_param(p.native_type.as_deref()?)?)))
+            .zip(glue_args(e.params.len()))
+            .map(|(p, name)| Some((name, java_ty_param(p.native_type.as_deref()?)?)))
             .collect::<Option<Vec<_>>>()
         else {
             continue;
@@ -2343,11 +2344,16 @@ fn java_wire_fns<'m>(
         // Rust JNI function.
         let mut statics = String::new();
         let prefix = format!("S_{}", f.js_name.to_uppercase());
-        let Some(reads) = crate::wire::rust_read_args(&params, &f.params, &prefix, &mut statics)
+        let port_params: Vec<_> = params
+            .iter()
+            .zip(&f.params)
+            .map(|((name, _), (_, ty))| (name.clone(), ty.clone()))
+            .collect();
+        let Some(reads) = crate::wire::rust_read_args(&params, &port_params, &prefix, &mut statics)
         else {
             continue;
         };
-        let args: Vec<&str> = f.params.iter().map(|(n, _)| n.as_str()).collect();
+        let args: Vec<&str> = params.iter().map(|(n, _)| n.as_str()).collect();
         let call = format!("port::{}({})", f.rust_name, args.join(", "));
         let call = if f.fallible { format!("{call}?") } else { call };
         let write = match &result {
@@ -2398,28 +2404,11 @@ pub fn wire_rs(m: &Manifest, api: &crate::codegen::PortApi) -> String {
 /// `call_<name>` methods of the native class: the one entry point wrappers and shadows use.
 fn call_methods(m: &Manifest, api: &crate::codegen::PortApi) -> String {
     let mut out = String::new();
-    let sig = |e: &crate::ts::exports::ExportedFn| {
-        e.params
-            .iter()
-            .map(|p| {
-                format!(
-                    "{} {}",
-                    p.native_type.as_deref().unwrap_or("Object"),
-                    p.name
-                )
-            })
-            .collect::<Vec<_>>()
-            .join(", ")
-    };
+    let sig = |e: &crate::ts::exports::ExportedFn| glue_params(e).collect::<Vec<_>>().join(", ");
     for f in &api.functions {
         let Some(e) = typed(m, f) else { continue };
         let ret = e.native_return.as_deref().unwrap_or("void");
-        let args = e
-            .params
-            .iter()
-            .map(|p| p.name.as_str())
-            .collect::<Vec<_>>()
-            .join(", ");
+        let args = glue_args(e.params.len()).collect::<Vec<_>>().join(", ");
         let call_args = if args.is_empty() {
             "slot".to_string()
         } else {
@@ -2529,12 +2518,12 @@ public class Wildcards {
         crate::bridge::match_export_names(&manifest, &mut api);
         let native = native_class(&manifest, &api);
         assert!(
-            native.contains("public static int call_count(List<? extends CharSequence> xs)"),
+            native.contains("public static int call_count(List<? extends CharSequence> arg0)"),
             "{native}"
         );
         assert!(native.contains("w.str(v0);"), "{native}");
         assert!(
-            native.contains("public static int call_optLen(Optional<? extends CharSequence> s)"),
+            native.contains("public static int call_optLen(Optional<? extends CharSequence> arg0)"),
             "{native}"
         );
     }
@@ -2651,7 +2640,7 @@ public class Sets {
 
         let native = native_class(&manifest, &api);
         assert!(
-            native.contains("public static int call_distinctSorted(SortedSet<String> words)"),
+            native.contains("public static int call_distinctSorted(SortedSet<String> arg0)"),
             "{native}"
         );
         assert!(
@@ -2775,6 +2764,6 @@ public class Ping {
         assert!(rs.contains("match run(port::pong)"), "{rs}");
         assert!(!rs.contains("run(|| port::pong())"), "{rs}");
         assert!(rs.contains("match run(|| Ok(port::pure_pong()))"), "{rs}");
-        assert!(rs.contains("match run(|| port::echo(s))"), "{rs}");
+        assert!(rs.contains("match run(|| port::echo(arg0))"), "{rs}");
     }
 }
