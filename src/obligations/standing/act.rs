@@ -98,10 +98,18 @@ pub fn waive(repo: &Path, items: &[String], reason: &str) -> Result<Waived> {
             // pattern.
             chosen.insert(arg.to_string());
         } else if !is_known(&world, arg) && arg.contains('*') {
+            let aliases = world
+                .ledger
+                .class_aliases
+                .iter()
+                .filter(|(alias, _)| glob(arg, alias))
+                .map(|(_, canonical)| canonical.as_str())
+                .filter(|id| blocking.contains(*id));
             let hits: Vec<&str> = blocking
                 .iter()
                 .copied()
                 .filter(|id| glob(arg, id))
+                .chain(aliases)
                 .collect();
             if hits.is_empty() {
                 refusals.push(format!(
