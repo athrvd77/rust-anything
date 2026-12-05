@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+- MCP: a `build_failed` from a call whose path is a repository (`app_front_door`, `app_wire`,
+  `app_drift`, `app_lift`) says the compiler errors to fix are in `<repo>/rust/app`, instead of
+  `rust-anything build <repo>`, which builds unit crates and failed on the folder it named. Calls
+  that pass `crate` keep the `rust-anything build <crate>` hint (#1469, #1552 by @XiaoBinGan).
+- TS/JS bridge: an export named `run`, `panicMessage` or `wireIo`, or `area` next to `areaWire`
+  (napi) or `areaInner` (wasm), no longer makes `lib.rs` define the same function or `js_name`
+  twice. `lib.rs` has helpers and `<name>_wire` or `<name>_inner` functions of its own, so a
+  binding that would repeat one of those names is written with a trailing `_` in Rust (`run_`),
+  and a wire function whose `<name>Wire` is an export's name is registered as `<name>Wire_`.
+  Each export keeps its `js_name` (#1496, #1512 by @kolinabir).
+- TS/JS bridge: a class named `Box`, `String`, `Result`, `Vec`, `Option`, `JsError` or `JsValue`
+  gives a crate that builds. The Rust struct would hide the standard or wasm-bindgen type for the
+  rest of `port.rs` and `lib.rs`, so it is written as `BoxClass` and so on. JavaScript still sees
+  `Box` through `js_name`, and the doc comment still says ``Port of class `Box` `` (#1495, #1511 by @kolinabir).
+- Python: a function with no return annotation that returns a `lambda` or a `def` of its own
+  (`return add`, `return (lambda x: x * k)`) stays in Python with "returns a function", as it
+  does with `-> Callable[...]`. Before, every case recorded the same `{"$object": "function"}`
+  and a port returning that constant passed `diff` and `gate`. A function that only calls a
+  `lambda` (`return sorted(xs, key=lambda x: -x)`) is still bridged (#1484, #1536 by @SPD-RYUK).
 - `app record` and `app drift` recognize documented invocations of the configured script,
   such as `python3 cli.py hello` or `node cli.js hello` (#1325).
 
@@ -552,6 +571,8 @@
   before (#1380 by @jakalijey).
 - TS/JS: `bridge` keeps a function that takes nothing and calls `Date()` without `new`, and `bridge` and `analyze` count `process.uptime()` as reading the clock (#1451 by @jakalijey).
 - Python: `bridge` and `analyze` treat `os.path.expanduser`, `os.path.abspath`, `os.getpid`, `getpass.getuser` and `tempfile.gettempdir` as reads of the environment, so a function that calls one stays in Python (#1452 by @jakalijey).
+- Kotlin functions that read the clock stay in Kotlin, even when they take parameters. The bridge
+  reports the clock call, as it does for Java (#1581).
 - Java and Kotlin: `bridge` and `analyze` count `new Date()`, `new java.util.Date()` and Kotlin's `Date()` as reading the clock, so a method that takes nothing and calls one stays in the original (#1446 by @jakalijey).
 - PHP: `bridge` and `analyze` count `new DateTime()`, `new DateTimeImmutable()` (also with a leading `\`), `date_create()`, `date_create_immutable()` and `hrtime()` as reading the clock (#1308 by @jakalijey).
 - Python: `bridge` counts `time.time_ns`, `time.monotonic_ns`, `time.perf_counter`, `time.perf_counter_ns` and `os.urandom` as clock or randomness reads, and `analyze` counts `time.monotonic`, `time.monotonic_ns`, `time.perf_counter` and `time.perf_counter_ns`, so both now name these `time` and `os` calls (#1320 by @jakalijey).
