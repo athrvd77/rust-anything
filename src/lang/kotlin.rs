@@ -1123,8 +1123,9 @@ fn collect(
         let calls = calls(function, source);
         // A port would read the machine it runs on, as in Java (issue #1409).
         if blocker.is_none() {
-            blocker =
-                super::reads_default_locale(&calls).or_else(|| super::reads_singleton(&calls));
+            blocker = super::reads_clock(&calls)
+                .or_else(|| super::reads_default_locale(&calls))
+                .or_else(|| super::reads_singleton(&calls));
         }
         if blocker.is_none() {
             blocker = state.touched_by(function, source, owner_of(container, source).as_deref());
