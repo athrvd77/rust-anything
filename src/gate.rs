@@ -2913,13 +2913,14 @@ const COVERAGE_LISTED: usize = 20;
 /// recording covered stays in the detail.
 fn coverage_check(crate_dir: &Path, manifest: &Manifest) -> Check {
     use crate::obligations::evidence::{exports_without_case, parse_cases};
+    use crate::obligations::standing::waived_ids;
     let line = crate::recording::saved_coverage(crate_dir)
         .and_then(|c| crate::recording::coverage_line(&c));
     let with_line = |text: String| match &line {
         Some(l) => format!("{l}; {text}"),
         None => text,
     };
-    let mut waived = match crate::obligations::standing::waived_ids(&manifest.root) {
+    let mut waived = match waived_ids(&manifest.root, manifest.language) {
         Ok(ids) => ids,
         Err(e) => {
             return Check {

@@ -206,6 +206,8 @@
 - `app replay`'s note about cases missing from `rust-anything.cases.json` says `1 case is not` and
   `its` for one case, and names the cases (up to five, then `and N more`), where it said
   `1 cases are not` and gave nothing to find them by (#1312).
+- The obligations ledger uses a re-exported Python class's defining file, so the class ID printed
+  by `gate` works with `obligations waive` (#1317).
 - `gate`'s `coverage` check says `1 of the unit's exports has no recorded case` when a single
   export has none, instead of `have`; two or more keep `have` (#1302, #1441 by @MannXo).
 - `bridge` on a C function named like a Rust keyword (`mod`, `match`, `where`) writes `r#mod` in
